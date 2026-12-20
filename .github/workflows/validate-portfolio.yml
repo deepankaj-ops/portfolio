@@ -1,0 +1,43 @@
+name: Validate portfolio
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check portfolio page
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class PortfolioParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.title = False
+                  self.heading = False
+
+              def handle_starttag(self, tag, attrs):
+                  self.title |= tag == "title"
+                  self.heading |= tag == "h1"
+
+          page = Path("index.html")
+          if not page.is_file():
+              raise SystemExit("index.html is missing")
+
+          parser = PortfolioParser()
+          parser.feed(page.read_text(encoding="utf-8"))
+          if not parser.title or not parser.heading:
+              raise SystemExit("Portfolio page must contain a title and main heading")
+
+          print("Portfolio page checks passed")
+          PY
